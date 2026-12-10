@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+	<title>waves — Alan Yu</title>
+
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+	<meta http-equiv="X-UA-Compatible" content="IE=edge" />
+	<meta name="author" content="Alan J. Yu" />
+	<meta name="description" content="A browser synthesizer with two oscillators, modulation, filters, effects, and a playable keyboard." />
+	<meta prefix="og: https://ogp.me/ns#" property="og:title" content="waves" />
+	<meta prefix="og: https://ogp.me/ns#" property="og:url" content="https://waves.alanjyu.com/" />
+	<meta prefix="og: https://ogp.me/ns#" property="og:description" content="Play and shape sounds with a browser-based synthesizer." />
+	<link rel="canonical" href="https://waves.alanjyu.com/" />
+	<link rel="icon" type="image/x-icon" href="./img/favicon.ico" />
+	<link rel="manifest" href="./app.webmanifest" />
+	<!-- Set theme early to avoid flashes -->
+	<script>
+		(() => {
+			let savedTheme;
+			try { savedTheme = localStorage.getItem('theme'); } catch { /* Use the system theme. */ }
+			const systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+			document.documentElement.dataset.theme = savedTheme === 'light' || savedTheme === 'dark'
+				? savedTheme : systemDark ? 'dark' : 'light';
+		})();
+	</script>
+	<link rel="preconnect" href="https://pub.alanjyu.com" crossorigin />
+	<link rel="stylesheet" href="./css/main.scss" />
+</head>
+
+<body>
+	<main aria-label="waves synthesizer">
+			<div class="synth">
+				<div class="audiobox">
+					<div class="display-section">
+						<div class="visualizer">
+							<canvas id="waveform" class="waveform-canvas"></canvas>
+							<p class="visualizer__text">waveform</p>
+						</div>
+
+						<div class="visualizer">
+								<canvas id="spectrum" class="spectrum-canvas"></canvas>
+								<p class="visualizer__text">spectrum</p>
+						</div>
+						
+						<div class="volumemeter">
+							<div class="volume-bar">
+								<div class="volume-segments">
+									<!-- Green segments (1-12) -->
+									<div class="volume-segment green"></div>
+									<div class="volume-segment green"></div>
+									<div class="volume-segment green"></div>
+									<div class="volume-segment green"></div>
+									<div class="volume-segment green"></div>
+									<div class="volume-segment green"></div>
+									<div class="volume-segment green"></div>
+									<div class="volume-segment green"></div>
+									<div class="volume-segment green"></div>
+									<div class="volume-segment green"></div>
+									<div class="volume-segment green"></div>
+									<div class="volume-segment green"></div>
+									<!-- Yellow segments (13-16) -->
+									<div class="volume-segment yellow"></div>
+									<div class="volume-segment yellow"></div>
+									<div class="volume-segment yellow"></div>
+									<div class="volume-segment yellow"></div>
+									<!-- Red segments (17-20) -->
+									<div class="volume-segment red"></div>
+									<div class="volume-segment red"></div>
+									<div class="volume-segment red"></div>
+									<div class="volume-segment red"></div>
+								</div>
+							</div>
+							<label class="volumemeter__text">volume</label>
+						</div>
+
+						<div class="init-button-container">
+							<button type="button" id="init-button" class="init-button" aria-label="Reset synth settings" title="Reset all settings to defaults">
+								<div class="led-indicator"></div>
+							</button>
+							<label class="init-button__text" for="init-button">init</label>
+						</div>
+					</div>
+        <div class="synth-module-toolbar">
+            <a class="synth-back" href="https://alanjyu.com/music/" data-synth-back aria-label="Go back">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+                <span>Back</span>
+            </a>
+            <span class="synth-brand">waves</span>
+            <div class="synth-module-toolbar__actions">
+            <label class="synth-theme" for="synth-theme">
+                <span class="synth-theme__label">Theme</span>
+                <select class="synth-theme__select" id="synth-theme" data-synth-theme aria-label="Theme">
+                    <option value="system">System</option>
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                </select>
+            </label>
+            <button type="button" class="synth-modules-toggle" data-modules-toggle>
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+                <span data-modules-toggle-label>Collapse all</span>
+            </button>
+            </div>
+        </div>
+
+
+        <div class="synth-tabs" role="tablist" aria-label="Synth modules">
+            <button type="button" class="synth-tab" id="synth-tab-osc" data-synth-tab="osc" role="tab" aria-controls="synth-panel-osc" aria-selected="true" tabindex="0">Osc &amp; Filters</button>
+            <button type="button" class="synth-tab" id="synth-tab-envelopes" data-synth-tab="envelopes" role="tab" aria-controls="synth-panel-envelopes" aria-selected="false" tabindex="-1">Envelopes</button>
+            <button type="button" class="synth-tab" id="synth-tab-lfos" data-synth-tab="lfos" role="tab" aria-controls="synth-panel-lfos" aria-selected="false" tabindex="-1">LFOs</button>
+            <button type="button" class="synth-tab" id="synth-tab-effects" data-synth-tab="effects" role="tab" aria-controls="synth-panel-effects" aria-selected="false" tabindex="-1">Effects</button>
+        </div>
+        <div class="synth-tab-stage" data-synth-tab-stage>
+        <section class="synth-tab-panel" id="synth-panel-osc" data-synth-panel="osc" role="tabpanel" aria-labelledby="synth-tab-osc" tabindex="0">
+        <div class="oscillator-section">
+            <div class="oscillators synth-module" data-synth-module="osc1">
+                <h2 class="synth-module__heading" id="module-osc1-heading">
+                    <button type="button" class="synth-module__toggle" id="module-osc1-toggle" data-module-toggle aria-expanded="true" aria-controls="module-osc1-body">
+                        <span>OSC 1</span>
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+                    </button>
+                </h2>
+                <div class="synth-module__body" id="module-osc1-body" role="region" aria-labelledby="module-osc1-toggle">
+                <div class="waveforms">
+                    <button class="waveforms__button active" data-waveform="sine" data-osc="1">
+                        <svg class="waveform-icon" viewBox="0 0 32 16">
+							<path d="M8,8 C10,2 14,2 16,8 C18,14 22,14 24,8" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        <span class="waveform-name">Sine</span>
+                    </button>
+                    <button class="waveforms__button" data-waveform="square" data-osc="1" aria-label="OSC 1 pulse / PWM" title="Pulse / PWM">
+                        <svg class="waveform-icon" viewBox="0 0 32 16">
+							<path d="M8,12 L8,4 L16,4 L16,12 L24,12 L24,4" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"/>
+                        </svg>
+                        <span class="waveform-name">Pulse</span>
+                    </button>
+                    <button class="waveforms__button selected" data-waveform="sawtooth" data-osc="1">
+                        <svg class="waveform-icon" viewBox="0 0 32 16">
+							<path d="M8,8 L16,2 L16,14 L24,8" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        <span class="waveform-name">Saw</span>
+                    </button>
+                    <button class="waveforms__button" data-waveform="triangle" data-osc="1">
+                        <svg class="waveform-icon" viewBox="0 0 32 16">
+							<path d="M8,12 L16,2 L24,12" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        <span class="waveform-name">Triangle</span>
+                    </button>
+                </div>
+                <div class="knob-groups">
+                    <div class="knob-controller">
+                        <span class="volume-display">50%</span>
+                        <div class="knob-container">
+                            <input type="range" id="osc1-volume" min="0" max="100" step="1" value="50" aria-label="OSC 1 volume">
+                            <div class="knob"><div class="knob-indicator"></div></div>
+                        </div>
+                        <label class="knob-label" for="osc1-volume">Volume</label>
+                    </div>
+                    <div class="knob-controller">
+                        <span class="detune-display">0c</span>
+                        <div class="knob-container">
+                            <input type="range" id="osc1-detune" min="-50" max="50" step="1" value="0" aria-label="OSC 1 detune">
+                            <div class="knob"><div class="knob-indicator"></div></div>
+                        </div>
+                        <label class="knob-label" for="osc1-detune">Detune</label>
+                    </div>
+                    <div class="knob-controller">
+                        <span class="unison-display">1×</span>
+                        <div class="knob-container">
+                            <input type="range" id="osc1-unisonVoices" data-osc="1" data-unison-param="unisonVoices" min="1" max="8" step="1" value="1" aria-label="OSC 1 unison layers">
+                            <div class="knob"><div class="knob-indicator"></div></div>
+                        </div>
+                        <label class="knob-label" for="osc1-unisonVoices">Layers</label>
+                    </div>
+                    <div class="knob-controller">
+                        <span class="unison-display">12c</span>
+                        <div class="knob-container">
+                            <input type="range" id="osc1-unisonDetune" data-osc="1" data-unison-param="unisonDetune" min="0" max="50" step="1" value="12" aria-label="OSC 1 unison detune spread in cents">
+                            <div class="knob"><div class="knob-indicator"></div></div>
+                        </div>
+                        <label class="knob-label" for="osc1-unisonDetune">Spread</label>
+                    </div>
+                </div>
+                <fieldset class="oscillator-pwm" data-pwm-panel="1" disabled hidden>
+                    <legend>Pulse / PWM</legend>
+                    <div class="oscillator-pwm__controls">
+                        <div class="knob-controller">
+                            <span class="pwm-display">50%</span>
+                            <div class="knob-container">
+                                <input type="range" id="osc1-pulseWidth" data-osc="1" data-pwm-param="pulseWidth" min="5" max="95" step="1" value="50" aria-label="OSC 1 pulse width">
+                                <div class="knob"><div class="knob-indicator"></div></div>
+                            </div>
+                            <label class="knob-label" for="osc1-pulseWidth">Width</label>
+                        </div>
+                        <div class="knob-controller">
+                            <span class="pwm-display">0%</span>
+                            <div class="knob-container">
+                                <input type="range" id="osc1-pwmDepth" data-osc="1" data-pwm-param="pwmDepth" min="0" max="100" step="1" value="0" aria-label="OSC 1 pulse amount">
+                                <div class="knob"><div class="knob-indicator"></div></div>
+                            </div>
+                            <label class="knob-label" for="osc1-pwmDepth">Amount</label>
+                        </div>
+                        <div class="knob-controller">
+                            <span class="pwm-display">0.8Hz</span>
+                            <div class="knob-container">
+                                <input type="range" id="osc1-pwmRate" data-osc="1" data-pwm-param="pwmRate" min="0.1" max="20" step="0.1" value="0.8" aria-label="OSC 1 pulse rate">
+                                <div class="knob"><div class="knob-indicator"></div></div>
+                            </div>
+                            <label class="knob-label" for="osc1-pwmRate">Rate</label>
+                        </div>
+                    </div>
+                </fieldset>
+                <div class="oscillator-routing" role="group" aria-label="OSC 1 filter routing">
+                    <span class="oscillator-routing__label">Output</span>
+                    <div class="oscillator-routing__options">
+                        <button type="button" class="oscillator-routing__button selected" data-osc-route="1" data-route="filter" aria-pressed="true">Filter</button>
+                        <button type="button" class="oscillator-routing__button" data-osc-route="1" data-route="bypass" aria-pressed="false">Bypass</button>
+                    </div>
+                </div>
+                </div>
+            </div>
+            
+            <div class="oscillators oscillators--dual synth-module" data-synth-module="osc2">
+                <h2 class="synth-module__heading" id="module-osc2-heading">
+                    <button type="button" class="synth-module__toggle" id="module-osc2-toggle" data-module-toggle aria-expanded="true" aria-controls="module-osc2-body">
+                        <span>OSC 2</span>
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+                    </button>
+                </h2>
+                <div class="synth-module__body" id="module-osc2-body" role="region" aria-labelledby="module-osc2-toggle">
+                <div class="waveforms">
+                    <button class="waveforms__button selected" data-waveform="sine" data-osc="2">
+                        <svg class="waveform-icon" viewBox="0 0 32 16">
+							<path d="M8,8 C10,2 14,2 16,8 C18,14 22,14 24,8" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        <span class="waveform-name">Sine</span>
+                    </button>
+                    <button class="waveforms__button" data-waveform="square" data-osc="2" aria-label="OSC 2 pulse / PWM" title="Pulse / PWM">
+                        <svg class="waveform-icon" viewBox="0 0 32 16">
+							<path d="M8,12 L8,4 L16,4 L16,12 L24,12 L24,4" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"/>
+                        </svg>
+                        <span class="waveform-name">Pulse</span>
+                    </button>
+                    <button class="waveforms__button" data-waveform="sawtooth" data-osc="2">
+                        <svg class="waveform-icon" viewBox="0 0 32 16">
+							<path d="M8,8 L16,2 L16,14 L24,8" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        <span class="waveform-name">Saw</span>
+                    </button>
+                    <button class="waveforms__button" data-waveform="triangle" data-osc="2">
+                        <svg class="waveform-icon" viewBox="0 0 32 16">
+							<path d="M8,12 L16,2 L24,12" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        <span class="waveform-name">Triangle</span>
+                    </button>
+                </div>
+                <div class="knob-groups">
+                    <div class="knob-controller">
+                        <span class="volume-display">30%</span>
+                        <div class="knob-container">
+                            <input type="range" id="osc2-volume" min="0" max="100" step="1" value="30" aria-label="OSC 2 volume">
+                            <div class="knob"><div class="knob-indicator"></div></div>
+                        </div>
+                        <label class="knob-label" for="osc2-volume">Volume</label>
+                    </div>
+                    <div class="knob-controller">
+                        <span class="detune-display">0c</span>
+                        <div class="knob-container">
+                            <input type="range" id="osc2-detune" min="-50" max="50" step="1" value="0" aria-label="OSC 2 detune">
+                            <div class="knob"><div class="knob-indicator"></div></div>
+                        </div>
+                        <label class="knob-label" for="osc2-detune">Detune</label>
+                    </div>
+                    <div class="knob-controller">
+                        <span class="unison-display">1×</span>
+                        <div class="knob-container">
+                            <input type="range" id="osc2-unisonVoices" data-osc="2" data-unison-param="unisonVoices" min="1" max="8" step="1" value="1" aria-label="OSC 2 unison layers">
+                            <div class="knob"><div class="knob-indicator"></div></div>
+                        </div>
+                        <label class="knob-label" for="osc2-unisonVoices">Layers</label>
+                    </div>
+                    <div class="knob-controller">
+                        <span class="unison-display">12c</span>
+                        <div class="knob-container">
+                            <input type="range" id="osc2-unisonDetune" data-osc="2" data-unison-param="unisonDetune" min="0" max="50" step="1" value="12" aria-label="OSC 2 unison detune spread in cents">
+                            <div class="knob"><div class="knob-indicator"></div></div>
+                        </div>
+                        <label class="knob-label" for="osc2-unisonDetune">Spread</label>
+                    </div>
+                </div>
+                <fieldset class="oscillator-pwm" data-pwm-panel="2" disabled hidden>
+                    <legend>Pulse / PWM</legend>
+                    <div class="oscillator-pwm__controls">
+                        <div class="knob-controller">
+                            <span class="pwm-display">50%</span>
+                            <div class="knob-container">
+                                <input type="range" id="osc2-pulseWidth" data-osc="2" data-pwm-param="pulseWidth" min="5" max="95" step="1" value="50" aria-label="OSC 2 pulse width">
+                                <div class="knob"><div class="knob-indicator"></div></div>
+                            </div>
+                            <label class="knob-label" for="osc2-pulseWidth">Width</label>
+                        </div>
+                        <div class="knob-controller">
+                            <span class="pwm-display">0%</span>
+                            <div class="knob-container">
+                                <input type="range" id="osc2-pwmDepth" data-osc="2" data-pwm-param="pwmDepth" min="0" max="100" step="1" value="0" aria-label="OSC 2 pulse amount">
+                                <div class="knob"><div class="knob-indicator"></div></div>
+                            </div>
+                            <label class="knob-label" for="osc2-pwmDepth">Amount</label>
+                        </div>
+                        <div class="knob-controller">
+                            <span class="pwm-display">0.8Hz</span>
+                            <div class="knob-container">
+                                <input type="range" id="osc2-pwmRate" data-osc="2" data-pwm-param="pwmRate" min="0.1" max="20" step="0.1" value="0.8" aria-label="OSC 2 pulse rate">
+                                <div class="knob"><div class="knob-indicator"></div></div>
+                            </div>
+                            <label class="knob-label" for="osc2-pwmRate">Rate</label>
+                        </div>
+                    </div>
+                </fieldset>
+                <div class="oscillator-routing" role="group" aria-label="OSC 2 filter routing">
+                    <span class="oscillator-routing__label">Output</span>
+                    <div class="oscillator-routing__options">
+                        <button type="button" class="oscillator-routing__button selected" data-osc-route="2" data-route="filter" aria-pressed="true">Filter</button>
+                        <button type="button" class="oscillator-routing__button" data-osc-route="2" data-route="bypass" aria-pressed="false">Bypass</button>
+                    </div>
+                </div>
+                </div>
+            </div>
+        </div>
+
+            <!-- Filter Section -->
+            <div class="filter-section synth-module" data-synth-module="filter">
+                <h2 class="synth-module__heading" id="module-filter-heading">
+                    <button type="button" class="synth-module__toggle" id="module-filter-toggle" data-module-toggle aria-expanded="true" aria-controls="module-filter-body">
+                        <span>Filter</span>
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+                    </button>
+                </h2>
+                <div class="synth-module__body" id="module-filter-body" role="region" aria-labelledby="module-filter-toggle">
+                <div class="filter-left">
+                    <div class="filter-types">
+                        <button type="button" class="filter-types__button selected" data-filter="none" aria-label="Bypass filter" title="Bypass filter">
+                            <svg class="filter-icon" viewBox="0 0 32 24" aria-hidden="true" focusable="false">
+                                <path class="filter-icon__axes" d="M3 3V21H29"/>
+                                <path d="M4 12H28"/>
+                            </svg>
+                            <span>OFF</span>
+                        </button>
+                        <button type="button" class="filter-types__button" data-filter="lowpass" aria-label="Low-pass filter" title="Low-pass filter">
+                            <svg class="filter-icon" viewBox="0 0 32 24" aria-hidden="true" focusable="false">
+                                <path class="filter-icon__axes" d="M3 3V21H29"/>
+                                <path d="M4 6H13C17 6 18 9 21 13L28 20"/>
+                            </svg>
+                            <span>LP</span>
+                        </button>
+                        <button type="button" class="filter-types__button" data-filter="highpass" aria-label="High-pass filter" title="High-pass filter">
+                            <svg class="filter-icon" viewBox="0 0 32 24" aria-hidden="true" focusable="false">
+                                <path class="filter-icon__axes" d="M3 3V21H29"/>
+                                <path d="M4 20L11 13C14 9 15 6 19 6H28"/>
+                            </svg>
+                            <span>HP</span>
+                        </button>
+                        <button type="button" class="filter-types__button" data-filter="bandpass" aria-label="Band-pass filter" title="Band-pass filter">
+                            <svg class="filter-icon" viewBox="0 0 32 24" aria-hidden="true" focusable="false">
+                                <path class="filter-icon__axes" d="M3 3V21H29"/>
+                                <path d="M4 20C10 20 10 6 16 6S22 20 28 20"/>
+                            </svg>
+                            <span>BP</span>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="filter-right">
+                    <div class="filter-visualizer">
+                        <canvas id="filter-response" class="filter-canvas"></canvas>
+                    </div>
+                    
+                    <div class="filter-controls">
+                        <div class="knob-controller">
+                            <span class="frequency-display">1000Hz</span>
+                            <div class="knob-container">
+                                <input type="range" id="filter-frequency" min="20" max="20000" value="1000" step="1">
+                                <div class="knob">
+                                    <div class="knob-indicator"></div>
+                                </div>
+                            </div>
+                            <label class="knob-label">Frequency</label>
+                        </div>
+                        <div class="knob-controller">
+                            <span class="resonance-display">1.0</span>
+                            <div class="knob-container">
+                                <input type="range" id="filter-resonance" min="0.1" max="30" value="1" step="0.1">
+                                <div class="knob">
+                                    <div class="knob-indicator"></div>
+                                </div>
+                            </div>
+                            <label class="knob-label">Resonance</label>
+                        </div>
+                    </div>
+                </div>
+                </div>
+            </div>
+        </section>
+        <section class="synth-tab-panel modulation-section" id="synth-panel-envelopes" data-synth-panel="envelopes" role="tabpanel" aria-labelledby="synth-tab-envelopes" tabindex="0" hidden>
+            <section class="modulation-panel modulation-panel--envelope synth-module" aria-labelledby="envelope-title" data-synth-module="envelope">
+                <h2 class="synth-module__heading" id="envelope-title">
+                    <button type="button" class="synth-module__toggle" id="module-envelope-toggle" data-module-toggle aria-expanded="true" aria-controls="module-envelope-body">
+                        <span>Volume envelope</span>
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+                    </button>
+                </h2>
+                <div class="synth-module__body" id="module-envelope-body" role="region" aria-labelledby="module-envelope-toggle">
+                <div class="modulation-preview" aria-hidden="true">
+                    <svg viewBox="0 0 320 84" preserveAspectRatio="none">
+                        <path class="modulation-preview__grid" d="M12 16H308 M12 42H308 M12 68H308"/>
+                        <path class="modulation-preview__curve" data-envelope-curve d="M12 68 L50 16 L100 24 L220 24 L308 68"/>
+                    </svg>
+                </div>
+                <div class="modulation-controls modulation-controls--envelope">
+                    <div class="knob-controller">
+                        <span class="modulation-value">6ms</span>
+                        <div class="knob-container">
+                            <input type="range" id="env-attack" data-envelope-param="attack" min="0.001" max="5" step="0.001" value="0.006" data-scale="log" aria-label="Attack">
+                            <div class="knob"><div class="knob-indicator"></div></div>
+                        </div>
+                        <label class="knob-label" for="env-attack">Attack</label>
+                    </div>
+                    <div class="knob-controller">
+                        <span class="modulation-value">80ms</span>
+                        <div class="knob-container">
+                            <input type="range" id="env-decay" data-envelope-param="decay" min="0.001" max="5" step="0.001" value="0.08" data-scale="log" aria-label="Decay">
+                            <div class="knob"><div class="knob-indicator"></div></div>
+                        </div>
+                        <label class="knob-label" for="env-decay">Decay</label>
+                    </div>
+                    <div class="knob-controller">
+                        <span class="modulation-value">85%</span>
+                        <div class="knob-container">
+                            <input type="range" id="env-sustain" data-envelope-param="sustain" min="0" max="100" step="1" value="85" aria-label="Sustain">
+                            <div class="knob"><div class="knob-indicator"></div></div>
+                        </div>
+                        <label class="knob-label" for="env-sustain">Sustain</label>
+                    </div>
+                    <div class="knob-controller">
+                        <span class="modulation-value">140ms</span>
+                        <div class="knob-container">
+                            <input type="range" id="env-release" data-envelope-param="release" min="0.005" max="10" step="0.001" value="0.14" data-scale="log" aria-label="Release">
+                            <div class="knob"><div class="knob-indicator"></div></div>
+                        </div>
+                        <label class="knob-label" for="env-release">Release</label>
+                    </div>
+                </div>
+                <p class="modulation-hint">Shapes the volume of each note</p>
+                </div>
+            </section>
+            <section class="modulation-panel modulation-panel--envelope synth-module" aria-labelledby="filter-envelope-title" data-synth-module="filterEnvelope">
+                <h2 class="synth-module__heading" id="filter-envelope-title">
+                    <button type="button" class="synth-module__toggle" id="module-filter-envelope-toggle" data-module-toggle aria-expanded="true" aria-controls="module-filter-envelope-body">
+                        <span>Filter envelope</span>
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+                    </button>
+                </h2>
+                <div class="synth-module__body" id="module-filter-envelope-body" role="region" aria-labelledby="module-filter-envelope-toggle">
+                    <div class="filter-envelope-overview">
+                        <div class="modulation-preview" aria-hidden="true">
+                            <svg viewBox="0 0 320 84" preserveAspectRatio="none">
+                                <path class="modulation-preview__grid" d="M12 16H308 M12 42H308 M12 68H308"/>
+                                <path class="modulation-preview__curve" data-filter-envelope-curve d="M12 68 L40 16 L110 50 L220 50 L308 68"/>
+                            </svg>
+                        </div>
+                        <div class="knob-controller">
+                            <span class="modulation-value">0st</span>
+                            <div class="knob-container">
+                                <input type="range" id="filter-env-amount" data-filter-envelope-param="amount" min="-48" max="48" step="1" value="0" aria-label="Filter envelope amount in semitones">
+                                <div class="knob"><div class="knob-indicator"></div></div>
+                            </div>
+                            <label class="knob-label" for="filter-env-amount">Amount</label>
+                        </div>
+                    </div>
+                    <div class="modulation-controls modulation-controls--envelope">
+                        <div class="knob-controller">
+                            <span class="modulation-value">10ms</span>
+                            <div class="knob-container">
+                                <input type="range" id="filter-env-attack" data-filter-envelope-param="attack" min="0.001" max="5" step="0.001" value="0.01" data-scale="log" aria-label="Filter attack">
+                                <div class="knob"><div class="knob-indicator"></div></div>
+                            </div>
+                            <label class="knob-label" for="filter-env-attack">Attack</label>
+                        </div>
+                        <div class="knob-controller">
+                            <span class="modulation-value">250ms</span>
+                            <div class="knob-container">
+                                <input type="range" id="filter-env-decay" data-filter-envelope-param="decay" min="0.001" max="5" step="0.001" value="0.25" data-scale="log" aria-label="Filter decay">
+                                <div class="knob"><div class="knob-indicator"></div></div>
+                            </div>
+                            <label class="knob-label" for="filter-env-decay">Decay</label>
+                        </div>
+                        <div class="knob-controller">
+                            <span class="modulation-value">35%</span>
+                            <div class="knob-container">
+                                <input type="range" id="filter-env-sustain" data-filter-envelope-param="sustain" min="0" max="100" step="1" value="35" aria-label="Filter sustain">
+                                <div class="knob"><div class="knob-indicator"></div></div>
+                            </div>
+                            <label class="knob-label" for="filter-env-sustain">Sustain</label>
+                        </div>
+                        <div class="knob-controller">
+                            <span class="modulation-value">300ms</span>
+                            <div class="knob-container">
+                                <input type="range" id="filter-env-release" data-filter-envelope-param="release" min="0.005" max="10" step="0.001" value="0.3" data-scale="log" aria-label="Filter release">
+                                <div class="knob"><div class="knob-indicator"></div></div>
+                            </div>
+                            <label class="knob-label" for="filter-env-release">Release</label>
+                        </div>
+                    </div>
+                    <p class="modulation-hint" data-filter-envelope-hint>Enable LP, HP or BP to hear the envelope</p>
+                </div>
+            </section>
+        </section>
+        <section class="synth-tab-panel synth-tab-panel--lfo modulation-section" id="synth-panel-lfos" data-synth-panel="lfos" role="tabpanel" aria-labelledby="synth-tab-lfos" tabindex="0" hidden>
+            <section class="modulation-panel synth-module" aria-labelledby="lfo-title" data-synth-module="lfo" data-lfo="lfo">
+                <h2 class="synth-module__heading" id="lfo-title">
+                    <button type="button" class="synth-module__toggle" id="module-lfo-toggle" data-module-toggle aria-expanded="true" aria-controls="module-lfo-body">
+                        <span>LFO 1</span>
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+                    </button>
+                </h2>
+                <div class="synth-module__body" id="module-lfo-body" role="region" aria-labelledby="module-lfo-toggle">
+                <div class="modulation-preview" aria-hidden="true">
+                    <svg viewBox="0 0 320 84" preserveAspectRatio="none">
+                        <path class="modulation-preview__grid" d="M12 16H308 M12 42H308 M12 68H308"/>
+                        <path class="modulation-preview__curve" data-lfo-curve d="M12 42H308"/>
+                    </svg>
+                    <span class="modulation-preview__caption">1 second</span>
+                </div>
+                <div class="modulation-switches" role="group" aria-label="LFO 1 waveform">
+                    <button type="button" class="modulation-button selected" data-lfo-waveform="sine" aria-pressed="true" aria-label="LFO 1 sine">
+                        <svg viewBox="0 0 32 16" aria-hidden="true"><path d="M2 8 C6 0 10 0 14 8 S22 16 30 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                        <span>Sine</span>
+                    </button>
+                    <button type="button" class="modulation-button" data-lfo-waveform="triangle" aria-pressed="false" aria-label="LFO 1 triangle">
+                        <svg viewBox="0 0 32 16" aria-hidden="true"><path d="M2 12 L9 3 L23 13 L30 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                        <span>Triangle</span>
+                    </button>
+                    <button type="button" class="modulation-button" data-lfo-waveform="square" aria-pressed="false" aria-label="LFO 1 square">
+                        <svg viewBox="0 0 32 16" aria-hidden="true"><path d="M2 12 V4 H16 V12 H30 V4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                        <span>Square</span>
+                    </button>
+                    <button type="button" class="modulation-button" data-lfo-waveform="sawtooth" aria-pressed="false" aria-label="LFO 1 saw">
+                        <svg viewBox="0 0 32 16" aria-hidden="true"><path d="M2 12 L15 3 V13 L30 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                        <span>Saw</span>
+                    </button>
+                </div>
+                <div class="modulation-controls">
+                    <div class="knob-controller">
+                        <span class="modulation-value">1.0Hz</span>
+                        <div class="knob-container">
+                            <input type="range" id="lfo-rate" data-lfo-param="rate" min="0.1" max="20" step="0.1" value="1" data-scale="log" aria-label="LFO 1 rate">
+                            <div class="knob"><div class="knob-indicator"></div></div>
+                        </div>
+                        <label class="knob-label" for="lfo-rate">Rate</label>
+                    </div>
+                    <div class="knob-controller">
+                        <span class="modulation-value">0%</span>
+                        <div class="knob-container">
+                            <input type="range" id="lfo-depth" data-lfo-param="depth" min="0" max="100" step="1" value="0" aria-label="LFO 1 amount">
+                            <div class="knob"><div class="knob-indicator"></div></div>
+                        </div>
+                        <label class="knob-label" for="lfo-depth">Amount</label>
+                    </div>
+                </div>
+                <div class="modulation-destination" role="group" aria-label="LFO 1 destination">
+                    <span class="modulation-label">Destination</span>
+                    <div class="modulation-switches modulation-switches--destination">
+                        <button type="button" class="modulation-button selected" data-lfo-destination="filter" aria-pressed="true">Filter</button>
+                        <button type="button" class="modulation-button" data-lfo-destination="volume" aria-pressed="false">Volume</button>
+                    </div>
+                </div>
+                <p class="modulation-hint" data-lfo-hint>Raise Amount to add modulation</p>
+                </div>
+            </section>
+            <section class="modulation-panel synth-module" aria-labelledby="lfo2-title" data-synth-module="lfo2" data-lfo="lfo2">
+                <h2 class="synth-module__heading" id="lfo2-title">
+                    <button type="button" class="synth-module__toggle" id="module-lfo2-toggle" data-module-toggle aria-expanded="true" aria-controls="module-lfo2-body">
+                        <span>LFO 2</span>
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+                    </button>
+                </h2>
+                <div class="synth-module__body" id="module-lfo2-body" role="region" aria-labelledby="module-lfo2-toggle">
+                <div class="modulation-preview" aria-hidden="true">
+                    <svg viewBox="0 0 320 84" preserveAspectRatio="none">
+                        <path class="modulation-preview__grid" d="M12 16H308 M12 42H308 M12 68H308"/>
+                        <path class="modulation-preview__curve" data-lfo-curve d="M12 42H308"/>
+                    </svg>
+                    <span class="modulation-preview__caption">1 second</span>
+                </div>
+                <div class="modulation-switches" role="group" aria-label="LFO 2 waveform">
+                    <button type="button" class="modulation-button selected" data-lfo-waveform="sine" aria-pressed="true" aria-label="LFO 2 sine">
+                        <svg viewBox="0 0 32 16" aria-hidden="true"><path d="M2 8 C6 0 10 0 14 8 S22 16 30 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                        <span>Sine</span>
+                    </button>
+                    <button type="button" class="modulation-button" data-lfo-waveform="triangle" aria-pressed="false" aria-label="LFO 2 triangle">
+                        <svg viewBox="0 0 32 16" aria-hidden="true"><path d="M2 12 L9 3 L23 13 L30 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                        <span>Triangle</span>
+                    </button>
+                    <button type="button" class="modulation-button" data-lfo-waveform="square" aria-pressed="false" aria-label="LFO 2 square">
+                        <svg viewBox="0 0 32 16" aria-hidden="true"><path d="M2 12 V4 H16 V12 H30 V4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                        <span>Square</span>
+                    </button>
+                    <button type="button" class="modulation-button" data-lfo-waveform="sawtooth" aria-pressed="false" aria-label="LFO 2 saw">
+                        <svg viewBox="0 0 32 16" aria-hidden="true"><path d="M2 12 L15 3 V13 L30 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                        <span>Saw</span>
+                    </button>
+                </div>
+                <div class="modulation-controls">
+                    <div class="knob-controller">
+                        <span class="modulation-value">0.5Hz</span>
+                        <div class="knob-container">
+                            <input type="range" id="lfo2-rate" data-lfo-param="rate" min="0.1" max="20" step="0.1" value="0.5" data-scale="log" aria-label="LFO 2 rate">
+                            <div class="knob"><div class="knob-indicator"></div></div>
+                        </div>
+                        <label class="knob-label" for="lfo2-rate">Rate</label>
+                    </div>
+                    <div class="knob-controller">
+                        <span class="modulation-value">0%</span>
+                        <div class="knob-container">
+                            <input type="range" id="lfo2-depth" data-lfo-param="depth" min="0" max="100" step="1" value="0" aria-label="LFO 2 amount">
+                            <div class="knob"><div class="knob-indicator"></div></div>
+                        </div>
+                        <label class="knob-label" for="lfo2-depth">Amount</label>
+                    </div>
+                </div>
+                <div class="modulation-destination" role="group" aria-label="LFO 2 destination">
+                    <span class="modulation-label">Destination</span>
+                    <div class="modulation-switches modulation-switches--destination">
+                        <button type="button" class="modulation-button" data-lfo-destination="filter" aria-pressed="false">Filter</button>
+                        <button type="button" class="modulation-button selected" data-lfo-destination="volume" aria-pressed="true">Volume</button>
+                    </div>
+                </div>
+                <p class="modulation-hint" data-lfo-hint>Raise Amount to add modulation</p>
+                </div>
+            </section>
+        </section>
+        <section class="synth-tab-panel" id="synth-panel-effects" data-synth-panel="effects" role="tabpanel" aria-labelledby="synth-tab-effects" tabindex="0" hidden>
+            <div class="effects-rack">
+                <section class="effect-slot synth-module" data-synth-module="effect1" aria-labelledby="module-effect1-heading">
+                    <h2 class="synth-module__heading" id="module-effect1-heading">
+                        <button type="button" class="synth-module__toggle" id="module-effect1-toggle" data-module-toggle aria-expanded="true" aria-controls="module-effect1-body">
+                            <span>Effect 1</span>
+                            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+                        </button>
+                    </h2>
+                    <div class="synth-module__body" id="module-effect1-body" role="region" aria-labelledby="module-effect1-toggle">
+                        <label class="effect-type-label" for="effect1-type">Type</label>
+                        <select id="effect1-type">
+                            <option value="none">Bypass</option>
+                            <option value="reverb">Reverb</option>
+                            <option value="chorus">Chorus</option>
+                            <option value="delay">Delay</option>
+                        </select>
+                        <div class="effect-controls" id="effect1-controls"></div>
+                    </div>
+                </section>
+                <section class="effect-slot synth-module" data-synth-module="effect2" aria-labelledby="module-effect2-heading">
+                    <h2 class="synth-module__heading" id="module-effect2-heading">
+                        <button type="button" class="synth-module__toggle" id="module-effect2-toggle" data-module-toggle aria-expanded="true" aria-controls="module-effect2-body">
+                            <span>Effect 2</span>
+                            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+                        </button>
+                    </h2>
+                    <div class="synth-module__body" id="module-effect2-body" role="region" aria-labelledby="module-effect2-toggle">
+                        <label class="effect-type-label" for="effect2-type">Type</label>
+                        <select id="effect2-type">
+                            <option value="none">Bypass</option>
+                            <option value="reverb">Reverb</option>
+                            <option value="chorus">Chorus</option>
+                            <option value="delay">Delay</option>
+                        </select>
+                        <div class="effect-controls" id="effect2-controls"></div>
+                    </div>
+                </section>
+            </div>
+            <p class="modulation-hint">Effect 1 feeds Effect 2. Choose Bypass to leave a slot dry.</p>
+        </section>
+        </div>
+
+						<!-- Keyboard Section -->
+						<div class="keyboard">
+						<div class="keyboard__keybed">
+						<!-- White keys -->
+						<div class="key white" data-note="60" data-key="KeyA">
+							<span class="key__label">A</span>
+							<span class="key__note">C</span>
+						</div>
+						<div class="key black" data-note="61" data-key="KeyW">
+							<span class="key__label">W</span>
+							<span class="key__note">C#</span>
+						</div>
+						<div class="key white" data-note="62" data-key="KeyS">
+							<span class="key__label">S</span>
+							<span class="key__note">D</span>
+						</div>
+						<div class="key black" data-note="63" data-key="KeyE">
+							<span class="key__label">E</span>
+							<span class="key__note">D#</span>
+						</div>
+						<div class="key white" data-note="64" data-key="KeyD">
+							<span class="key__label">D</span>
+							<span class="key__note">E</span>
+						</div>
+						<div class="key white" data-note="65" data-key="KeyF">
+							<span class="key__label">F</span>
+							<span class="key__note">F</span>
+						</div>
+						<div class="key black" data-note="66" data-key="KeyT">
+							<span class="key__label">T</span>
+							<span class="key__note">F#</span>
+						</div>
+						<div class="key white" data-note="67" data-key="KeyG">
+							<span class="key__label">G</span>
+							<span class="key__note">G</span>
+						</div>
+						<div class="key black" data-note="68" data-key="KeyY">
+							<span class="key__label">Y</span>
+							<span class="key__note">G#</span>
+						</div>
+						<div class="key white" data-note="69" data-key="KeyH">
+							<span class="key__label">H</span>
+							<span class="key__note">A</span>
+						</div>
+						<div class="key black" data-note="70" data-key="KeyU">
+							<span class="key__label">U</span>
+							<span class="key__note">A#</span>
+						</div>
+						<div class="key white" data-note="71" data-key="KeyJ">
+							<span class="key__label">J</span>
+							<span class="key__note">B</span>
+						</div>
+						<div class="key white" data-note="72" data-key="KeyK">
+							<span class="key__label">K</span>
+							<span class="key__note">C</span>
+						</div>
+						<div class="key black" data-note="73" data-key="KeyO">
+							<span class="key__label">O</span>
+							<span class="key__note">C#</span>
+						</div>
+						<div class="key white" data-note="74" data-key="KeyL">
+							<span class="key__label">L</span>
+							<span class="key__note">D</span>
+						</div>
+						<div class="key black" data-note="75" data-key="KeyP">
+							<span class="key__label">P</span>
+							<span class="key__note">D#</span>
+						</div>
+						<div class="key white" data-note="76" data-key="Semicolon">
+							<span class="key__label">;</span>
+							<span class="key__note">E</span>
+						</div>
+						</div>
+					</div>
+			  </div>
+			</div>
+	</main>
+
+	<script type="module" src="./js/main.js" charset="utf-8"></script>
+	<noscript>Please enable JavaScript to ensure that the website function properly.</noscript>
+  </body>
+</html>

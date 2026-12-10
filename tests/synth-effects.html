@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Synth effects audio checks</title>
+<style>body { font: 14px/1.6 system-ui; margin: 32px; } pre { white-space: pre-wrap; }</style>
+<h1>Synth effects audio checks</h1>
+<div id="controls" hidden></div>
+<pre id="result">Rendering offline audio…</pre>
+<script type="module">
+import { runEffectsAudioChecks } from './synth-effects-audio.mjs';
+try {
+    window.audioResults = await runEffectsAudioChecks();
+    document.querySelector('#result').textContent = JSON.stringify(window.audioResults, null, 2);
+    document.documentElement.dataset.testStatus = 'passed';
+} catch (error) {
+    document.querySelector('#result').textContent = `${error.message}\n${error.stack}`;
+    document.documentElement.dataset.testStatus = 'failed';
+}
+</script>
+</html>

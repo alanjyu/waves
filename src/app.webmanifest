@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "waves",
+  "short_name": "waves",
+  "description": "Play and shape sounds with a browser synthesizer.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "./img/favicon.ico",
+      "sizes": "any",
+      "type": "image/x-icon"
+    }
+  ]
+}

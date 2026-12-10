@@ -1,0 +1,366 @@
+@use "../abstracts/variables" as *;
+@use "../abstracts/breakpoints" as breakpoint;
+
+// Filter Section
+.filter-section {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	min-width: 0;
+	gap: 0;
+	background: var(--oscillator-color);
+	box-shadow: var(--oscillator-shadow);
+	border: var(--oscillator-border);
+	border-radius: $border-radius-large;
+	padding: 0;
+	position: relative;
+	transform: translateZ(0); // Force hardware acceleration to preserve box-shadow
+	will-change: auto; // Prevent unnecessary compositing
+
+	> .synth-module__body {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		gap: 16px;
+		padding: 12px 16px;
+	}
+
+	.filter-left {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.filter-right {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		justify-content: flex-start;
+		flex: 1;
+		min-width: 0;
+		gap: 16px;
+	}
+
+	.filter-visualizer {
+		display: flex;
+		height: 64px;
+		width: 100%;
+		min-width: 0;
+		background: var(--visualizer-color);
+		box-shadow: var(--visualizer-shadow);
+		border-radius: $border-radius;
+		justify-content: center;
+		align-items: center;
+		position: relative;
+		overflow: hidden;
+
+		// Add screen scanlines effect
+		&::before {
+			content: '';
+			position: absolute;
+			top: 0;
+			left: 0;
+			right: 0;
+			bottom: 0;
+			background: repeating-linear-gradient(
+				0deg,
+				transparent,
+				transparent 2px,
+				rgba(255, 165, 0, 0.03) 2px,
+				rgba(255, 165, 0, 0.03) 4px
+			);
+			pointer-events: none;
+			z-index: 5;
+		}
+		
+		// Add screen curvature effect
+		&::after {
+			content: '';
+			position: absolute;
+			top: 2px;
+			left: 2px;
+			right: 2px;
+			bottom: 2px;
+			border-radius: 6px;
+			background: radial-gradient(
+				ellipse at center,
+				transparent 50%,
+				rgba(0, 0, 0, 0.1) 100%
+			);
+			pointer-events: none;
+			z-index: 6;
+		}
+
+		.filter-canvas {
+			width: 100%;
+			height: 100%;
+		}
+	}
+
+	.filter-types {
+		display: flex;
+		flex-direction: row;
+		gap: 4px;
+		background: var(--waveforms-color);
+		box-shadow: var(--waveforms-shadow);
+		border: var(--waveforms-border);
+		padding: 4px;
+		border-radius: 6px;
+
+		&__button {
+			background: var(--waveform-button-color);
+			width: 44px;
+			height: 44px;
+			border: var(--waveform-button-border);
+			border-radius: 3px;
+			color: $silk;
+			font-size: 10px;
+			font-weight: 700;
+			padding: 2px;
+			cursor: pointer;
+			transition: border-color 160ms ease, box-shadow 160ms ease;
+			text-transform: uppercase;
+			box-shadow: var(--waveform-button-shadow);
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			gap: 4px;
+
+			.filter-icon {
+				pointer-events: none;
+				width: 30px;
+				height: 22px;
+				flex-shrink: 0;
+				fill: none;
+				stroke: currentColor;
+				stroke-width: 2;
+				stroke-linecap: round;
+				stroke-linejoin: round;
+				&__axes { stroke-width: 1; opacity: .25; }
+			}
+
+			span {
+				font-size: 8px;
+				letter-spacing: 0.5px;
+			}
+
+			&:hover,
+			&:focus-visible {
+				background: var(--glass-highlight);
+				color: var(--highlight-text-color);
+				border-color: var(--highlight-color);
+				box-shadow: var(--rect-glass-shadow);
+			}
+
+			&.selected {
+				background: var(--glass-highlight);
+				color: var(--highlight-text-color);
+				border-color: var(--highlight-color);
+				box-shadow: var(--rect-glass-shadow);
+			}
+		}
+	}
+
+	.filter-controls {
+		display: flex;
+		flex-direction: row;
+		gap: $gap-tiny;
+		justify-content: center;
+		align-items: flex-start;
+		flex-wrap: nowrap;
+
+		.knob-controller {
+			flex-shrink: 0;
+		}
+	}
+
+	// Filter-specific knob styling
+	.knob-controller {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 6px;
+		min-width: 70px;
+	}
+
+	.knob-label {
+		color: var(--knob-label-color);
+		font-size: 7px;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.5px;
+		width: 55px;
+		text-align: center;
+	}
+
+	.knob-container {
+		position: relative;
+		width: 60px;
+		height: 60px;
+
+		@include breakpoint.respond-to("tablet") {
+			width: 55px;
+			height: 55px;
+		}
+
+		@include breakpoint.respond-to("mobile") {
+			width: 50px;
+			height: 50px;
+		}
+	}
+
+	// Filter display styling
+	.frequency-display, .resonance-display {
+		background: var(--led-display-color);
+		color: var(--led-display-text-color);
+		font-size: 9px;
+		font-weight: 700;
+		text-align: center;
+		padding: 3px 4px;
+		border-radius: 4px;
+		border: var(--led-display-border);
+		box-shadow: var(--led-display-shadow);
+		text-shadow: var(--led-display-text-shadow);
+		width: 50px;
+		height: 16px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+}
+
+@media (max-width: 767px) {
+	.filter-section > .synth-module__body {
+		flex-direction: column;
+		align-items: stretch;
+		gap: $gap-small;
+	}
+}
+
+@media (max-width: 479px) {
+	.filter-section {
+		> .synth-module__body { padding-inline: 16px; }
+		.filter-right { grid-template-columns: minmax(0, 1fr); }
+	}
+}
+
+// Shared knob styles for filter section
+.filter-section {
+	// Transform range inputs to look like knobs
+	input[type="range"] {
+		position: absolute;
+		width: 100%;
+		height: 100%;
+		opacity: 0;
+		cursor: pointer;
+		z-index: 10;
+
+		// Create knob appearance
+		&::before {
+			content: "";
+			position: absolute;
+			top: 50%;
+			left: 50%;
+			transform: translate(-50%, -50%);
+			width: 50px;
+			height: 50px;
+			background: radial-gradient(circle at 30% 30%, #666, #333, #111);
+			border-radius: 50%;
+			border: 2px solid #444;
+			box-shadow:
+				0 6px 12px rgba(0, 0, 0, 0.6),
+				inset 0 2px 4px rgba(255, 255, 255, 0.1),
+				inset 0 -2px 4px rgba(0, 0, 0, 0.3);
+			pointer-events: none;
+
+			@include breakpoint.respond-to("tablet") {
+				width: 45px;
+				height: 45px;
+			}
+
+			@include breakpoint.respond-to("mobile") {
+				width: 40px;
+				height: 40px;
+			}
+		}
+
+		// Knob indicator line
+		&::after {
+			content: "";
+			position: absolute;
+			top: 12px;
+			left: 50%;
+			transform: translateX(-50%);
+			width: 2px;
+			height: 15px;
+			background: #00ff88;
+			border-radius: 2px;
+			box-shadow: 0 0 4px #00ff88;
+			pointer-events: none;
+
+			@include breakpoint.respond-to("tablet") {
+				top: 10px;
+				height: 13px;
+				width: 2px;
+			}
+
+			@include breakpoint.respond-to("mobile") {
+				top: 8px;
+				height: 12px;
+				width: 2px;
+			}
+		}
+	}
+
+	.knob {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		transform: translate(-50%, -50%);
+		width: 50px;
+		height: 50px;
+		background: var(--knob-color);
+		border: var(--knob-border);
+		box-shadow: var(--knob-shadow);
+		border-radius: 50%;
+
+		.knob-indicator {
+			position: absolute;
+			top: 0;
+			left: 0;
+			width: 100%;
+			height: 100%;
+			transition: transform 0.1s ease;
+
+			// Knob indicator line
+			&::before {
+				content: "";
+				position: absolute;
+				top: 5px;
+				left: 50%;
+				transform: translateX(-50%);
+				width: 3px;
+				height: 20px;
+				background: var(--knob-indicator-color);
+				border-radius: 2px;
+				box-shadow: var(--knob-indicator-shadow);
+			}
+		}
+
+		// Center dot (static)
+		&::after {
+			content: "";
+			position: absolute;
+			top: 50%;
+			left: 50%;
+			transform: translate(-50%, -50%);
+			width: 12px;
+			height: 12px;
+			background: var(--knob-center-color);
+			border-radius: 50%;
+			border: var(--knob-center-border);
+		}
+	}
+}

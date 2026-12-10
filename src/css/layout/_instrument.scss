@@ -1,0 +1,40 @@
+@use "../abstracts/variables" as *;
+@use "../abstracts/layout" as struc;
+
+.synth {
+	display: flex;
+	width: 100%;
+	// Keep the module toolbar anchored as panels change the instrument height.
+	justify-content: flex-start;
+	align-items: center;
+	min-height: 100vh;
+	padding-block: 24px;
+}
+
+.audiobox {
+	--synth-padding: 32px;
+	background: var(--hardware-color);
+	box-shadow: var(--hardware-shadow);
+	border-radius: $border-radius-large;
+	position: relative;
+	padding: var(--synth-padding);
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	@include struc.container;
+}
+
+.audiobox > .keyboard {
+	margin: 0 calc(-1 * var(--synth-padding)) calc(-1 * var(--synth-padding));
+	width: calc(100% + (2 * var(--synth-padding)));
+	border-top-left-radius: 0;
+	border-top-right-radius: 0;
+}
+
+@media (max-width: 767px) {
+	.audiobox { --synth-padding: 20px; }
+}
+
+@media (max-width: 479px) {
+	.audiobox { --synth-padding: 14px; }
+}

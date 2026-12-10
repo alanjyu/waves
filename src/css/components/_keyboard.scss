@@ -1,0 +1,166 @@
+// Keep the chassis continuous with the control panel; recess only the keybed.
+.keyboard {
+    min-width: 0;
+    padding: 12px var(--synth-padding, 48px) 28px;
+
+    &__keybed {
+        display: grid;
+        grid-template-columns: repeat(10, minmax(0, 1fr));
+        position: relative;
+        isolation: isolate;
+        width: 100%;
+        height: clamp(172px, 22vw, 252px);
+        background: #242622;
+        border-radius: 3px 3px 5px 5px;
+        box-shadow:
+            0 1px 2px rgb(0 0 0 / 24%),
+            0 7px 9px -6px rgb(0 0 0 / 35%),
+            0 18px 22px -18px rgb(0 0 0 / 25%);
+
+        // A narrow retaining rail casts a contact shadow over the key hinges.
+        &::before {
+            content: '';
+            position: absolute;
+            z-index: 3;
+            inset: -7px -1px auto;
+            height: 10px;
+            border-radius: 3px 3px 0 0;
+            background: linear-gradient(#535650, #2b2e29 45%, #181b17);
+            box-shadow:
+                inset 0 1px 0 rgb(255 255 255 / 15%),
+                0 3px 4px rgb(0 0 0 / 28%);
+            pointer-events: none;
+        }
+    }
+}
+
+.key {
+    position: relative;
+    min-width: 0;
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    font-family: 'Arial', sans-serif;
+    transform-origin: center top;
+    transition: transform 100ms ease-out, box-shadow 100ms ease-out, background 100ms ease-out;
+
+    &__label,
+    &__note {
+        position: relative;
+        z-index: 1;
+        pointer-events: none;
+    }
+
+    &__label {
+        margin-bottom: 5px;
+        font-size: clamp(9px, 1vw, 12px);
+        font-weight: 600;
+        letter-spacing: .04em;
+    }
+
+    &__note {
+        margin-bottom: 19px;
+        font-size: clamp(8px, .85vw, 10px);
+        font-weight: 400;
+        opacity: .65;
+    }
+
+    &.white {
+        z-index: 1;
+        height: 100%;
+        margin-inline: .5px;
+        color: #63665e;
+        border: 1px solid #c4c6bc;
+        border-top: 0;
+        border-radius: 0 0 4px 4px;
+        background: linear-gradient(180deg,
+            #c7c9c0 0%, #e9eae2 5%, #fffffa 22%, #f7f7ef 88%, #e7e8df 97%);
+        box-shadow:
+            inset 1px 0 1px rgb(255 255 255 / 90%),
+            inset -1px 0 1px rgb(0 0 0 / 5%),
+            inset 0 -7px 0 #d4d6cc,
+            inset 0 -8px 0 #f8f9f1,
+            0 2px 2px rgb(0 0 0 / 24%);
+
+        &.active {
+            transform: translateY(3px) scaleY(.985);
+            background: linear-gradient(180deg,
+                #b9bcb2 0%, #dedfd6 7%, #efefe5 30%, #e8e9df 96%);
+            box-shadow:
+                inset 1px 0 1px rgb(255 255 255 / 65%),
+                inset 0 5px 8px rgb(0 0 0 / 10%),
+                inset 0 -3px 0 #c8cbc0,
+                inset 0 -4px 0 #f0f1e7,
+                0 1px 1px rgb(0 0 0 / 22%);
+        }
+    }
+
+    &.black {
+        position: absolute;
+        z-index: 2;
+        top: 0;
+        left: calc(var(--key-position) * 10%);
+        width: 6%;
+        height: 63%;
+        transform: translateX(-50%);
+        color: #c4c8be;
+        border: 1px solid #151714;
+        border-top: 0;
+        border-radius: 0 0 3px 3px;
+        background: linear-gradient(90deg,
+            #151815, #41453f 5%, #343831 12%, #292d27 75%, #181c17 93%, #0d100c);
+        box-shadow:
+            inset 0 -9px 0 #131610,
+            inset 0 -10px 0 rgb(255 255 255 / 9%),
+            inset 1px 0 0 rgb(255 255 255 / 10%),
+            1px 2px 2px rgb(0 0 0 / 45%),
+            3px 6px 5px rgb(0 0 0 / 25%),
+            5px 11px 10px -3px rgb(0 0 0 / 20%);
+
+        // One continuous satin highlight, without a second inset key shape.
+        &::before {
+            content: '';
+            position: absolute;
+            inset: 0 3px 10px;
+            background: linear-gradient(180deg,
+                rgb(255 255 255 / 5%), transparent 40%, rgb(0 0 0 / 18%));
+            pointer-events: none;
+        }
+
+        .key__label { font-size: clamp(8px, .9vw, 10px); }
+        .key__note { font-size: clamp(7px, .75vw, 9px); }
+
+        &.active {
+            transform: translateX(-50%) translateY(3px) scaleY(.985);
+            box-shadow:
+                inset 0 -4px 0 #10130e,
+                inset 0 -5px 0 rgb(255 255 255 / 7%),
+                inset 1px 0 0 rgb(255 255 255 / 8%),
+                1px 2px 2px rgb(0 0 0 / 40%),
+                2px 4px 3px rgb(0 0 0 / 25%);
+        }
+    }
+}
+
+// Each accidental stays anchored to its white-key boundary as the keybed scales.
+@each $code, $position in ("KeyW": 1, "KeyE": 2, "KeyT": 4, "KeyY": 5, "KeyU": 6, "KeyO": 8, "KeyP": 9) {
+    .key.black[data-key="#{$code}"] { --key-position: #{$position}; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .key.white:hover { filter: brightness(.985); }
+    .key.black:hover { filter: brightness(1.12); }
+}
+
+@media (max-width: 767px) {
+    .keyboard { padding: 10px var(--synth-padding, 18px) 22px; }
+    .key__note { margin-bottom: 15px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .key { transition: none; }
+}

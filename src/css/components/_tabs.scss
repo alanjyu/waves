@@ -1,0 +1,51 @@
+@use "../abstracts/variables" as *;
+
+.synth-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    border: var(--oscillator-border);
+    border-radius: 10px;
+    background: var(--oscillator-color);
+}
+
+.synth-tab {
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 4px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--knob-label-color);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    &[aria-selected="true"] {
+        border-color: var(--highlight-color);
+        background: var(--glass-highlight);
+        box-shadow: var(--rect-glass-shadow);
+        color: var(--highlight-text-color);
+    }
+    &:focus-visible { outline: 2px solid var(--highlight-color); outline-offset: 2px; }
+}
+
+.synth-tab-stage {
+    min-width: 0;
+    margin: -12px;
+    padding: 12px;
+    &--animating { overflow: hidden; }
+}
+
+.synth-tab-panel {
+    display: grid;
+    align-content: start;
+    min-width: 0;
+    gap: 16px;
+    &[hidden] { display: none !important; }
+    &:focus-visible { outline: 2px solid var(--highlight-color); outline-offset: 5px; border-radius: 8px; }
+}
+
+@media (max-width: 479px) {
+    .synth-tab { font-size: 9px; }
+}
